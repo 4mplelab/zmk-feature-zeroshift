@@ -11,6 +11,15 @@ config ZMK_ZEROSHIFT_STUDIO
     bool "Expose keyboard-defined slots to ZeroShift Studio UI"
     depends on ZMK_STUDIO_RPC
 
+config ZMK_ZEROSHIFT_STUDIO_REQUIRE_UNLOCK
+    bool "Require ZMK Studio unlock for ZeroShift requests"
+    depends on ZMK_ZEROSHIFT_STUDIO
+    help
+      Handle zeroshift__v1 as a secured Studio subsystem, so the Web UI can
+      read and save module selections only while Studio is unlocked. Use this
+      on keyboards that enable CONFIG_ZMK_STUDIO_LOCKING, to match the keymap
+      and other settings. Off by default.
+
 config ZMK_ZEROSHIFT_SLOT_COUNT
     int "Number of local slots"
     range 1 255

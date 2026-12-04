@@ -28,6 +28,13 @@ CONFIG_ZMK_ZEROSHIFT=y
 CONFIG_ZMK_ZEROSHIFT_SLOT_COUNT=2
 ~~~
 
+ZMK Studio のロック（`CONFIG_ZMK_STUDIO_LOCKING`）を使うキーボードでは、次の設定も追加できます。Web UI がモジュールの選択を読み書きできるのは、Studio のロックを解除している間だけになります。キーマップの変更と同じ扱いです。
+
+~~~ini
+CONFIG_ZMK_ZEROSHIFT_STUDIO=y
+CONFIG_ZMK_ZEROSHIFT_STUDIO_REQUIRE_UNLOCK=y
+~~~
+
 3. config 側の C ソースで次の 2 関数を実装し、キーボードのビルドに含めます。スロット番号は 0 始まりです。モード 0 は無効を表し、モジュールが処理します。
 
 ~~~c

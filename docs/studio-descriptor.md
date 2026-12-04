@@ -2,6 +2,8 @@
 
 親機で `CONFIG_ZMK_STUDIO=y` と `CONFIG_ZMK_ZEROSHIFT_STUDIO=y` を有効にし、通常の ZeroShift の保存・起動コールバックを左右に実装します。Studio のカスタム RPC を提供する ZMK が必要です。
 
+`CONFIG_ZMK_STUDIO_LOCKING=y` のキーボードでキーマップなどと同じく Studio のロック解除を必須にするときは、`CONFIG_ZMK_ZEROSHIFT_STUDIO_REQUIRE_UNLOCK=y` も有効にします。ロック中は構成の取得・読み取り・保存のすべてが拒否されるので、Web UI ではキーボードのロック解除キーを押してから接続します。既定は無効（ロック中も使える）です。
+
 キーボード側の `zeroshift_studio_descriptor[]` に、次の形式の UTF-8 JSON を格納します。表示文字列はテキストとして扱います。
 
 ~~~json

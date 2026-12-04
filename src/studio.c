@@ -3,11 +3,15 @@
 #include <string.h>
 #include <pb_encode.h>
 #include <zephyr/sys/byteorder.h>
+#include <zephyr/sys/util.h>
 #include <zmk/studio/custom.h>
 #include <zeroshift/studio.h>
 
 enum command { DESCRIBE, READ_SIDE, WRITE_SIDE };
-static struct zmk_rpc_custom_subsystem_meta meta = {.security = ZMK_STUDIO_RPC_HANDLER_UNSECURED};
+static struct zmk_rpc_custom_subsystem_meta meta = {
+    .security = IS_ENABLED(CONFIG_ZMK_ZEROSHIFT_STUDIO_REQUIRE_UNLOCK)
+                    ? ZMK_STUDIO_RPC_HANDLER_SECURED
+                    : ZMK_STUDIO_RPC_HANDLER_UNSECURED};
 ZMK_RPC_CUSTOM_SUBSYSTEM(zeroshift__v1, &meta, handle);
 
 /* Studio serializes calls and may encode the same response more than once. */
