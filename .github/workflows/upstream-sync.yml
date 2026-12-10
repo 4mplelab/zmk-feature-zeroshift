@@ -1,0 +1,44 @@
+# Opens a pull request when the upstream repository (the one this fork was made from)
+# has commits that TARGET does not have yet. It never merges by itself.
+name: upstream-sync
+
+on:
+  schedule:
+    - cron: "0 0 * * 1" # Monday 09:00 JST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UPSTREAM: te9no/zmk-feature-zeroshift
+      UPSTREAM_BRANCH: main
+      TARGET: feature/studio-require-unlock
+    steps:
+      - name: Open a pull request for new upstream commits
+        run: |
+          set -euo pipefail
+          owner="${UPSTREAM%%/*}"
+          head="${owner}:${UPSTREAM_BRANCH}"
+          # behind / identical: TARGET already has every upstream commit.
+          status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${TARGET}...${head}" -q .status)"
+          ahead="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${TARGET}...${head}" -q .ahead_by)"
+          echo "upstream ${head} vs ${TARGET}: ${status} (${ahead} new)"
+          if [ "${status}" = "behind" ] || [ "${status}" = "identical" ]; then
+            exit 0
+          fi
+          open="$(gh pr list --repo "${GITHUB_REPOSITORY}" --base "${TARGET}" --state open \
+            --json headRepositoryOwner,headRefName \
+            -q "[.[] | select(.headRepositoryOwner.login == \"${owner}\" and .headRefName == \"${UPSTREAM_BRANCH}\")] | length")"
+          if [ "${open}" != "0" ]; then
+            echo "A pull request is already open."
+            exit 0
+          fi
+          gh pr create --repo "${GITHUB_REPOSITORY}" --base "${TARGET}" --head "${head}" \
+            --title "Upstream: ${UPSTREAM}@${UPSTREAM_BRANCH} (${ahead} new commits)" \
+            --body "Commits in ${UPSTREAM} (${UPSTREAM_BRANCH}) that ${TARGET} does not have yet. Review and merge them by hand when needed; firmware pins in west.yml do not change until you update them."
