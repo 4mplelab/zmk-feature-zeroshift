@@ -39,6 +39,7 @@ jobs:
             echo "A pull request is already open."
             exit 0
           fi
-          gh pr create --repo "${GITHUB_REPOSITORY}" --base "${TARGET}" --head "${head}" \
+          # The head branch is in the upstream repository, which this token cannot let us edit.
+          gh pr create --repo "${GITHUB_REPOSITORY}" --base "${TARGET}" --head "${head}" --no-maintainer-edit \
             --title "Upstream: ${UPSTREAM}@${UPSTREAM_BRANCH} (${ahead} new commits)" \
             --body "Commits in ${UPSTREAM} (${UPSTREAM_BRANCH}) that ${TARGET} does not have yet. Review and merge them by hand when needed; firmware pins in west.yml do not change until you update them."
