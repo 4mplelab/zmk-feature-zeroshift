@@ -29,6 +29,17 @@ jobs:
           cache-dependency-path: studio-web/package-lock.json
       - run: npm ci && npm run build && node --test *.test.mjs
         working-directory: studio-web
+      # UI under review, served at /test/. A missing or broken branch must not block the site.
+      - id: preview
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: feat/shift-gate-ui
+          path: preview
+      - if: steps.preview.outcome == 'success'
+        continue-on-error: true
+        run: npm ci && npm run build && node --test *.test.mjs && cp -r dist ../../studio-web/dist/test
+        working-directory: preview/studio-web
       - uses: actions/upload-pages-artifact@v3
         with:
           path: studio-web/dist
