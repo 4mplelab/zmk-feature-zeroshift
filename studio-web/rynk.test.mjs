@@ -72,6 +72,24 @@ test("saving expects the reset: a quiet link means saved, an error reply is surf
   await locked.close();
 });
 
+test("right central relays the save and stays connected", async () => {
+  const {transport, sent} = fakeKeyboard(cmd => cmd === CMD_GET ? [0, 1, 1, 0b1111] : cmd === CMD_SET ? [0, 1] : null);
+  const session = rynkSession(transport);
+  await session.profile();
+  const saved = await session.profile("left", [3]);
+  assert.equal(saved.relayed, true);
+  assert.equal(saved.resetting, undefined);
+  assert.equal(session.resetting, false);
+  assert.deepEqual([saved.slots[0].saved, saved.slots[0].active], [3, 1]);
+  assert.deepEqual(sent.at(-1), [CMD_SET, [3]]);
+  // A peripheral that is not connected answers NotReady.
+  const offline = fakeKeyboard(() => [1, 1]);
+  const waiting = rynkSession(offline.transport);
+  await assert.rejects(waiting.profile(), /Madula とつながっていません/);
+  await waiting.close();
+  await session.close();
+});
+
 test("firmware without the module commands is reported plainly", async () => {
   const {transport} = fakeKeyboard(() => [1, 6]); // Err(UnknownCmd)
   const session = rynkSession(transport);

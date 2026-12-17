@@ -130,6 +130,7 @@ function renderPending() {
   document.querySelector("#pending-title").textContent = name + "のリセットで切り替わります";
   document.querySelector("#pending-steps").textContent = inDemo
     ? "「デモで再起動」を押すと、保存したモジュールで起動した状態になります。"
+    : state.relayed ? "Madula が自動で再起動します。左右がつながってから「再読込」を押して、保存したモジュールが「起動中」になったことを確認してください。"
     : state.single ? name + "は保存すると自動で再起動し、接続が切れます。起動したらもう一度接続してください。"
     : state.side === centralSide(state)
       ? name + "は親機なので、リセットすると接続が切れます。起動したらもう一度接続し、保存したモジュールが「起動中」になったことを確認してください。"
@@ -141,7 +142,9 @@ function updateControls() {
   const inDemo = !!session?.restart;
   const edited = !!state && drafts.has(state.side);
   document.querySelector(".connect").toggleAttribute("data-compact", !!session);
-  document.querySelector("#target-bar").hidden = !session || !!session.single;
+  // One socket: keep 再読込 (a relayed save is confirmed by reading again) but drop the halves.
+  document.querySelector("#target-bar").hidden = !session;
+  target.hidden = !!session?.single;
   document.querySelector("#help").hidden = !!session;
   side.dataset.connected = String(!!state);
   target.disabled = reload.disabled = busy;
@@ -186,6 +189,7 @@ function render(next) {
 }
 
 function currentStatus() {
+  if (needsRestart(view) && state.relayed) return "Madula の再起動後に「再読込」で確認してください。";
   if (needsRestart(view)) return "保存した設定は、" + targetName() + "をリセットすると有効になります。";
   if (session?.restart) return "デモの設定はこの画面内で有効です。デモを終了すると初期状態に戻ります。";
   return targetName() + "の設定を本体から読み取りました。";
