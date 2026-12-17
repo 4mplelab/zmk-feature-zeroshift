@@ -2,9 +2,13 @@
 // commands outside the upstream Rynk table (rmk-keyboard-madula,
 // vendor/rmk/src/madula_module.rs): read the saved and running input module,
 // and save one. Saving resets the keyboard, so no reply follows on success.
+// On the right-central build the module sits on the Madula peripheral: the
+// right half relays the save, answers RELAYED and stays connected while the
+// peripheral resets.
 
 export const CMD_GET = 0x7D01;
 export const CMD_SET = 0x7D02;
+export const RELAYED = 1;
 // Rynk transports (rmk-types protocol/rynk/mod.rs).
 export const USB_CLASS = {classCode: 0xFF, subclassCode: 0x52, protocolCode: 0x52};
 export const SERVICE = "10900067-537f-4f0a-9b55-929e271f61ab";
@@ -12,7 +16,7 @@ export const INPUT_CHAR = "80f9319b-0c74-43a5-9738-c59d6dda3db9";
 export const OUTPUT_CHAR = "19802524-6f90-4346-93c2-63dbc509ab55";
 const CHUNK = 244;
 // RynkError variants in declaration order.
-const ERRORS = ["要求の形式が不正です", "本体の準備ができていません", "保存に失敗しました", "本体の内部エラーです",
+const ERRORS = ["要求の形式が不正です", "Madula とつながっていません。Madula の電源を入れ、左右がつながってから再読込してください", "保存に失敗しました", "本体の内部エラーです",
   "未対応の操作です", "値が不正です", "モジュール設定に対応したファームウェアではありません", "本体がロックされています", "本体が混み合っています"];
 const MODULES = [[0, "オフ"], [1, "トラックボール（PMW3610）"], [2, "LPPS（ADS1220）"], [3, "トラックパッド（IQS9151）"]];
 
@@ -178,7 +182,12 @@ export function rynkSession(transport) {
         try {
           const seq = await send(CMD_SET, [mode]);
           // Success resets the keyboard: the link drops or simply goes quiet.
-          await reply(CMD_SET, seq, 1500);
+          const answer = await reply(CMD_SET, seq, 1500);
+          if (answer[0] === RELAYED) {
+            session.resetting = false;
+            last = {...last, relayed: true, slots: [{...last.slots[0], saved: mode}]};
+            return last;
+          }
         } catch (error) {
           if (!error.timeout && !signal.aborted) {
             session.resetting = false;
@@ -192,7 +201,7 @@ export function rynkSession(transport) {
       if (data.length < 3) throw new Error("本体からの応答を読み取れませんでした。");
       const [saved, active, supported] = data;
       const modesList = MODULES.filter(([id]) => supported & (1 << id) || id === saved || id === active);
-      last = {model: "Madula RMK", side: "left", central: "left", single: true,
+      last = {model: "Madula RMK", side: "left", central: "left", single: true, relayed: false,
         slots: [{label: "入力モジュール", modes: modesList, saved, active}]};
       return last;
     },
