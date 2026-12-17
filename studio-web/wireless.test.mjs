@@ -11,10 +11,11 @@ test("wireless chooser filters advertisements and grants Studio access", async t
   }});
   t.after(() => { delete navigator[key]; });
   const studio = "00000000-0196-6107-c967-c5cfb1c2482a";
+  const rynk = "10900067-537f-4f0a-9b55-929e271f61ab";
   await assert.rejects(openWireless(), cancel);
   await assert.rejects(openWireless("  GeaconPolaris  "), cancel);
   assert.deepEqual(requests, [
-    {filters: [{services: [studio]}, {services: [0x180f]}], optionalServices: [studio]},
-    {filters: [{namePrefix: "GeaconPolaris"}], optionalServices: [studio]},
+    {filters: [{services: [studio]}, {services: [0x180f]}], optionalServices: [studio, rynk]},
+    {filters: [{namePrefix: "GeaconPolaris"}], optionalServices: [studio, rynk]},
   ]);
 });

@@ -1,3 +1,5 @@
+import {SERVICE as rynkService, rynkGatt} from "./rynk.mjs";
+
 // UUIDs shared with the pinned ZMK Studio client and firmware.
 const service = "00000000-0196-6107-c967-c5cfb1c2482a";
 const rpc = "00000001-0196-6107-c967-c5cfb1c2482a";
@@ -12,7 +14,8 @@ export async function openWireless(namePrefix = "") {
   const filters = prefix ? [{namePrefix: prefix}] : [{services: [service]}, {services: [0x180f]}];
   const device = await wirelessAdapter().requestDevice({
     filters,
-    optionalServices: [service],
+    // RMK keyboards (Madula RMK) expose Rynk instead of Studio.
+    optionalServices: [service, rynkService],
   });
   const abortController = new AbortController();
   const disconnected = () => abortController.abort(new Error("無線接続が切れました。"));
@@ -31,6 +34,8 @@ export async function openWireless(namePrefix = "") {
   abortController.signal.addEventListener("abort", close, {once: true});
   try {
     const server = await device.gatt.connect();
+    const services = new Set((await server.getPrimaryServices()).map(s => s.uuid));
+    if (!services.has(service) && services.has(rynkService)) return await rynkGatt(server, abortController);
     characteristic = await (await server.getPrimaryService(service)).getCharacteristic(rpc);
     const readable = new ReadableStream({start(controller) { stream = controller; }});
     characteristic.addEventListener("characteristicvaluechanged", receive);
