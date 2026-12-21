@@ -61,6 +61,8 @@ int err = zeroshift_profile(NULL, &state);      // 現在値を読み取る
 
 接続した親機から設定を読み取ります。[CaGiMe](https://github.com/te9no/zmk-config-CaGiMe#初回の書き込み) は左右各2スロット、[MeKaBu の ZeroShift 対応版](https://github.com/te9no/zmk-config-MKB2/tree/feat/zeroshift-common-modules) は左右各1スロットを設定できます。
 
+ZMK 以外では、[Madula の RMK 版](https://github.com/te9no/rmk-keyboard-madula)の入力モジュールも選べます。RMK の通信方式（Rynk）で接続し、「USB 接続（RMK）」か「無線接続」を使います。モジュール設定に対応したファームウェアが必要です。通常版は `madula-modules-rynk.uf2` を Madula に書き込みます。保存すると本体が自動で再起動します。右セントラル版は右手に `right-central-modules-rynk.uf2`、Madula に `right-central-madula-modules.uf2` を書き込み、右手につなぎます。保存すると Madula だけが再起動するので、左右がつながってから「再読込」で確認します。
+
 Chrome または Edge で [ZeroShift 設定画面](https://te9no.github.io/zmk-feature-zeroshift/) を開きます。**左右どちらを設定する場合も、PC の接続先はそのキーボードの親機です。**
 
 - **USB** — 親機を PC につなぎ、「USB 接続」から親機の Studio 用ポートを選びます。

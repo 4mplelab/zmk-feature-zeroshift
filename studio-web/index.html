@@ -30,6 +30,7 @@
         </label>
         <div class="bar">
           <button type="button" id="connection">USB 接続</button>
+          <button type="button" id="rmk-usb" hidden>USB 接続（RMK）</button>
           <button type="button" id="wireless">無線接続</button>
           <button type="button" id="demo">デモモード</button>
         </div>
@@ -42,6 +43,8 @@
             <dd>親機をデータ通信対応ケーブルで接続します。PC は Studio 用ポートを選びます。Android は USB デバイスを選択し、アクセスを許可してください。Android でシリアルポートの画面が開く場合は <a href="?usb=device">USB デバイス選択に切り替えてください</a>。</dd>
             <dt>無線</dt>
             <dd>親機を接続待ちにして「無線接続」を押します。候補が多いときは、端末の設定に表示される機器名の先頭を、大文字・小文字も合わせて入力してください。CaGiMe が候補に出ないときは、標準配列の左側で Esc を押しながら U を押します。</dd>
+            <dt>RMK</dt>
+            <dd>Madula RMK は「USB 接続（RMK）」か「無線接続」でつなぎます。モジュール設定に対応したファームウェア（madula-modules-rynk）が必要です。保存すると本体が自動で再起動します。</dd>
             <dt>左右</dt>
             <dd>左右どちらを設定する場合も、接続先は親機です。子機側を設定するときは、左右の電源を入れて通信できる状態にしてください。</dd>
           </dl>

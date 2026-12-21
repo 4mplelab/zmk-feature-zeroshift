@@ -1,4 +1,5 @@
 import { moduleSession } from "./rpc.mjs";
+import {openRynkUsb, rynkSession} from "./rynk.mjs";
 import { openWireless, wirelessAdapter } from "./wireless.mjs";
 import {usbConnection} from "./usb.mjs";
 import {centralSide, modeLabel, needsRestart, slotsOf} from "./view.mjs";
@@ -12,6 +13,7 @@ const selectedSide = () => target.querySelector(":checked").value;
 const reload = document.querySelector("#reload");
 
 const connection = document.querySelector("#connection");
+const rmkUsb = document.querySelector("#rmk-usb");
 const side = document.querySelector("#side");
 const status = document.querySelector("#status");
 const form = document.querySelector("#modules");
@@ -23,6 +25,9 @@ const demo = document.querySelector("#demo");
 const restart = document.querySelector("#restart");
 const initialStatus = status.textContent;
 const sideName = value => value === "left" ? "左側" : "右側";
+// RMK keyboards with one socket have no left/right choice.
+const targetName = () => state?.single ? state.model : sideName(state.side);
+const resetNotice = "保存しました。本体が自動で再起動します。起動したらもう一度接続し、選んだモジュールが「起動中」になったことを確認してください。";
 
 function setStatus(text, tone = "info") {
   status.textContent = text;
@@ -120,11 +125,13 @@ function renderSlots() {
 function renderPending() {
   pending.hidden = !needsRestart(view);
   if (pending.hidden) return;
-  const name = sideName(state.side);
+  const name = targetName();
   const inDemo = !!session?.restart;
   document.querySelector("#pending-title").textContent = name + "のリセットで切り替わります";
   document.querySelector("#pending-steps").textContent = inDemo
     ? "「デモで再起動」を押すと、保存したモジュールで起動した状態になります。"
+    : state.relayed ? "Madula が自動で再起動します。左右がつながってから「再読込」を押して、保存したモジュールが「起動中」になったことを確認してください。"
+    : state.single ? name + "は保存すると自動で再起動し、接続が切れます。起動したらもう一度接続してください。"
     : state.side === centralSide(state)
       ? name + "は親機なので、リセットすると接続が切れます。起動したらもう一度接続し、保存したモジュールが「起動中」になったことを確認してください。"
       : name + "をリセットし、左右がつながってから「再読込」を押して、保存したモジュールが「起動中」になったことを確認してください。";
@@ -135,7 +142,9 @@ function updateControls() {
   const inDemo = !!session?.restart;
   const edited = !!state && drafts.has(state.side);
   document.querySelector(".connect").toggleAttribute("data-compact", !!session);
+  // One socket: keep 再読込 (a relayed save is confirmed by reading again) but drop the halves.
   document.querySelector("#target-bar").hidden = !session;
+  target.hidden = !!session?.single;
   document.querySelector("#help").hidden = !!session;
   side.dataset.connected = String(!!state);
   target.disabled = reload.disabled = busy;
@@ -144,6 +153,9 @@ function updateControls() {
   demo.disabled = restart.disabled = busy;
   demo.textContent = inDemo ? "デモを終了" : "デモモード";
   connection.hidden = !!session && link !== "USB";
+  rmkUsb.hidden = (!!session && link !== "USB（RMK）") || !navigator.usb?.requestDevice;
+  rmkUsb.disabled = busy;
+  rmkUsb.textContent = session ? "USB 切断" : "USB 接続（RMK）";
   wirelessName.parentElement.hidden = !!session || !wirelessAdapter();
   wirelessName.disabled = busy;
   wireless.hidden = !!session && link !== "無線";
@@ -177,9 +189,10 @@ function render(next) {
 }
 
 function currentStatus() {
-  if (needsRestart(view)) return "保存した設定は、" + sideName(state.side) + "をリセットすると有効になります。";
+  if (needsRestart(view) && state.relayed) return "Madula の再起動後に「再読込」で確認してください。";
+  if (needsRestart(view)) return "保存した設定は、" + targetName() + "をリセットすると有効になります。";
   if (session?.restart) return "デモの設定はこの画面内で有効です。デモを終了すると初期状態に戻ります。";
-  return sideName(state.side) + "の設定を本体から読み取りました。";
+  return targetName() + "の設定を本体から読み取りました。";
 }
 
 async function disconnect(message, interrupted = false, tone = interrupted ? "error" : "info") {
@@ -223,6 +236,8 @@ async function connect(kind) {
     let transport;
     if (kind === "無線") {
       transport = await openWireless(wirelessName.value);
+    } else if (kind === "USB（RMK）") {
+      transport = await openRynkUsb(navigator.usb);
     } else {
       const selected = await usb.requestPort();
       port = selected;
@@ -233,10 +248,13 @@ async function connect(kind) {
       transport = {readable: port.readable, writable: port.writable, abortController: new AbortController()};
     }
     setStatus("本体の設定を読み取っています。");
-    const current = moduleSession(transport);
+    const current = transport.protocol === "rynk" || kind === "USB（RMK）" ? rynkSession(transport) : moduleSession(transport);
     session = current;
     transport.abortController.signal.addEventListener("abort", () => {
-      if (current === session) void disconnect(transport.abortController.signal.reason?.message || "再接続してください。", true);
+      if (current !== session) return;
+      // Saving on an RMK keyboard resets it; the dropped link is expected.
+      if (current.resetting) void disconnect(resetNotice, false, "ok");
+      else void disconnect(transport.abortController.signal.reason?.message || "再接続してください。", true);
     }, {once: true});
     const next = await current.profile();
     if (current !== session) return;
@@ -277,6 +295,7 @@ restart.addEventListener("click", () => {
   void readTarget();
 });
 connection.addEventListener("click", () => connect("USB"));
+rmkUsb.addEventListener("click", () => connect("USB（RMK）"));
 wireless.addEventListener("click", () => connect("無線"));
 
 async function readTarget() {
@@ -328,6 +347,10 @@ form.addEventListener("submit", async (event) => {
     const next = await current.profile(selectedSide(), selections());
     if (current !== session) return;
     drafts.delete(next.side);
+    if (next.resetting) {
+      await disconnect(resetNotice, false, "ok");
+      return;
+    }
     render(next);
     setStatus(needsRestart(view) ? "保存しました。" + currentStatus() : "保存しました。", "ok");
   } catch (error) {
@@ -345,6 +368,9 @@ addEventListener("beforeunload", event => {
 
 navigator.serial?.addEventListener("disconnect", (event) => {
   if (event.target === port) void disconnect("USB 接続が切れました。設定を確認するには再接続してください。", true);
+});
+navigator.usb?.addEventListener("disconnect", () => {
+  if (link === "USB（RMK）" && session) session.close();
 });
 document.querySelector("#support").textContent = !usb.requestPort && !wirelessAdapter()
   ? "このブラウザーは USB 接続にも無線接続にも対応していません。PC の Chrome または Edge で開いてください。Android ではリンクをコピーし、Chrome アプリで開きます。"
